@@ -1,0 +1,105 @@
+.readiness-panel { display: grid; gap: 12px; }
+.readiness-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ready-item {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  border: 1px solid #f2d5cb;
+  border-radius: 8px;
+  padding: 12px;
+  background: #fff8f5;
+  color: #a1331f;
+}
+
+.ready-item.ok {
+  border-color: #cce9d8;
+  background: #f4fbf7;
+  color: #176b4c;
+}
+
+.ready-item strong, .ready-item span { display: block; }
+.ready-item span { margin-top: 3px; color: #465146; font-size: 13px; line-height: 1.35; }
+.ready-item button { grid-column: 2; justify-self: start; min-height: 32px; margin-top: 8px; }
+
+.upload-zone {
+  border: 1px dashed #9eb19a;
+  border-radius: 8px;
+  padding: 18px;
+  margin-bottom: 14px;
+  display: grid;
+  place-items: center;
+  gap: 7px;
+  text-align: center;
+  color: #465146;
+  background: #fbfcfa;
+  cursor: pointer;
+}
+
+.upload-zone strong { color: #17201a; font-size: 17px; }
+.upload-zone input { display: none; }
+
+.format-help, .file-summary {
+  display: grid;
+  gap: 5px;
+  border: 1px solid #e4e9df;
+  border-radius: 8px;
+  padding: 12px;
+  margin-bottom: 14px;
+  background: #fbfcfa;
+  color: #465146;
+  font-size: 13px;
+}
+
+.format-help code {
+  width: fit-content;
+  border-radius: 5px;
+  padding: 4px 7px;
+  background: #eef0ed;
+  color: #17201a;
+}
+
+.format-help p, .mode-note, .preview-note, .settings-hint {
+  color: #667062;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.mode-note { margin-bottom: 10px; }
+.warn-text { color: #8a6618; font-size: 13px; font-weight: 800; }
+
+.bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #d8dfd1;
+  border-radius: 8px;
+  padding: 10px;
+  margin-bottom: 12px;
+  background: #fbfcfa;
+}
+
+.empty-state {
+  display: grid;
+  gap: 10px;
+  place-items: start;
+  border: 1px dashed #d8dfd1;
+  border-radius: 8px;
+  padding: 14px;
+  color: #667062;
+  background: #fbfcfa;
+}
+
+.notice {
+  border: 1px solid #cce9d8;
+  background: #f4fbf7;
+  color: #176b4c;
+  font-weight: 800;
+}

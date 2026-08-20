@@ -8,12 +8,12 @@ const { chromium } = require('playwright');
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 let loginContext = null;
 
-function profileDir(appRoot) {
+function defaultProfileDir(appRoot) {
   return join(appRoot, 'profiles', 'user_instagram_1');
 }
 
-async function openChromeContext(appRoot) {
-  const dir = profileDir(appRoot);
+export async function openChromeContext(appRoot, savedProfileDir = '') {
+  const dir = savedProfileDir || defaultProfileDir(appRoot);
   mkdirSync(dir, { recursive: true });
   return chromium.launchPersistentContext(dir, {
     channel: 'chrome',
@@ -22,19 +22,36 @@ async function openChromeContext(appRoot) {
   });
 }
 
-export async function openInstagramLogin(appRoot) {
+export async function openInstagramLogin(appRoot, savedProfileDir = '') {
   if (loginContext) {
     await loginContext.close().catch(() => {});
     loginContext = null;
   }
-  loginContext = await openChromeContext(appRoot);
+  loginContext = await openChromeContext(appRoot, savedProfileDir);
   const page = loginContext.pages()[0] || await loginContext.newPage();
   await page.goto('https://www.instagram.com/', { waitUntil: 'domcontentloaded' });
   return {
     username: 'unknown',
-    profileDir: profileDir(appRoot),
+    profileDir: savedProfileDir || defaultProfileDir(appRoot),
     connected: false
   };
+}
+
+export async function detectInstagramAccount(appRoot, savedProfileDir = '') {
+  const context = await openChromeContext(appRoot, savedProfileDir);
+  try {
+    const page = context.pages()[0] || await context.newPage();
+    await page.goto('https://www.instagram.com/', { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(1000);
+    const username = await detectUsername(page);
+    return {
+      username: username || '',
+      profileDir: savedProfileDir || defaultProfileDir(appRoot),
+      connected: Boolean(username)
+    };
+  } finally {
+    await context.close().catch(() => {});
+  }
 }
 
 export async function connectInstagramAccount(appRoot) {
@@ -46,7 +63,7 @@ export async function connectInstagramAccount(appRoot) {
   await context.close();
   return {
     username: username || 'unknown',
-    profileDir: profileDir(appRoot),
+    profileDir: defaultProfileDir(appRoot),
     connected: Boolean(username)
   };
 }
@@ -61,68 +78,72 @@ async function detectUsername(page) {
   return '';
 }
 
-export async function runQueue(db, appRoot, control = {}) {
+export async function runQueue(db, appRoot, instagramProfileId, control = {}) {
+  setWorkerState(db, instagramProfileId, 'idle', 'Реальная отправка отключена. Используйте безопасный запуск рассылки');
+  logEvent(db, instagramProfileId, 'warning', 'Реальная отправка сообщений отключена');
+  return;
+
   if (loginContext) {
     await loginContext.close().catch(() => {});
     loginContext = null;
   }
 
-  const account = db.prepare('SELECT connected FROM accounts WHERE id = 1').get();
+  const account = db.prepare('SELECT connected, profile_dir AS profileDir FROM accounts WHERE instagram_profile_id = ?').get(instagramProfileId);
   if (!account?.connected) throw new Error('Сначала подключите Instagram аккаунт');
 
-  const campaign = db.prepare('SELECT * FROM campaigns WHERE id = 1').get();
+  const campaign = db.prepare('SELECT * FROM campaigns WHERE instagram_profile_id = ?').get(instagramProfileId);
   if (!isInsideSchedule(campaign.schedule_start, campaign.schedule_end)) {
-    setWorkerState(db, 'idle', 'Сейчас вне рабочего времени');
+    setWorkerState(db, instagramProfileId, 'idle', 'Сейчас вне рабочего времени');
     return;
   }
-  db.prepare('UPDATE campaigns SET last_run_at = ? WHERE id = 1').run(new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }));
+  db.prepare('UPDATE campaigns SET last_run_at = ? WHERE instagram_profile_id = ?').run(new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }), instagramProfileId);
 
   const sentToday = db.prepare(`
     SELECT COUNT(*) AS count FROM messages
-    WHERE status = 'success' AND date(sent_at) = date('now')
-  `).get().count;
+    WHERE instagram_profile_id = ? AND status = 'success' AND date(sent_at) = date('now')
+  `).get(instagramProfileId).count;
   const available = Math.max(0, campaign.daily_limit - sentToday);
   if (!available) {
-    setWorkerState(db, 'idle', 'Дневной лимит исчерпан');
+    setWorkerState(db, instagramProfileId, 'idle', 'Дневной лимит исчерпан');
     return;
   }
 
   const tasks = db.prepare(`
     SELECT * FROM messages
-    WHERE status = 'waiting'
+    WHERE instagram_profile_id = ? AND status = 'waiting'
     ORDER BY id ASC
     LIMIT ?
-  `).all(available);
+  `).all(instagramProfileId, available);
   if (!tasks.length) {
-    setWorkerState(db, 'idle', 'В очереди нет сообщений');
+    setWorkerState(db, instagramProfileId, 'idle', 'В очереди нет сообщений');
     return;
   }
 
-  const context = await openChromeContext(appRoot);
+  const context = await openChromeContext(appRoot, account.profileDir);
   try {
     const page = context.pages()[0] || await context.newPage();
     for (const task of tasks) {
       if (control.stop || control.pause) break;
       if (!isInsideSchedule(campaign.schedule_start, campaign.schedule_end)) {
-        setWorkerState(db, 'idle', 'Рабочее время закончилось');
+        setWorkerState(db, instagramProfileId, 'idle', 'Рабочее время закончилось');
         break;
       }
-      setWorkerState(db, 'running', `Отправка @${task.instagram_username}`, task.id);
-      await sendOne(db, page, task);
+      setWorkerState(db, instagramProfileId, 'running', `Отправка @${task.instagram_username}`, task.id);
+      await sendOne(db, page, task, instagramProfileId);
       if (control.stop || control.pause) break;
       const delaySeconds = Math.round(randomMinutes(campaign.min_interval_minutes, campaign.max_interval_minutes) * 60);
       const nextRunAt = String(Math.floor(Date.now() / 1000) + delaySeconds);
-      setWorkerState(db, 'waiting', 'Ожидание следующего интервала', null, nextRunAt);
+      setWorkerState(db, instagramProfileId, 'waiting', 'Ожидание следующего интервала', null, nextRunAt);
       await sleepInterruptibly(delaySeconds, control);
     }
   } finally {
     await context.close();
   }
-  setWorkerState(db, control.pause ? 'paused' : 'idle', control.pause ? 'Пауза' : 'Остановлен');
+  setWorkerState(db, instagramProfileId, control.pause ? 'paused' : 'idle', control.pause ? 'Пауза' : 'Остановлен');
 }
 
-async function sendOne(db, page, task) {
-  db.prepare("UPDATE messages SET status = 'processing', error = NULL WHERE id = ?").run(task.id);
+async function sendOne(db, page, task, instagramProfileId) {
+  db.prepare("UPDATE messages SET status = 'processing', error = NULL WHERE id = ? AND instagram_profile_id = ?").run(task.id, instagramProfileId);
   try {
     await page.goto(task.profile_url, { waitUntil: 'domcontentloaded', timeout: 60000 });
     const messageButton = page.getByRole('button', { name: /message|сообщение|написать/i }).first();
@@ -134,11 +155,11 @@ async function sendOne(db, page, task) {
     await textbox.fill(task.message_text);
     await page.keyboard.press('Enter');
 
-    db.prepare("UPDATE messages SET status = 'success', sent_at = ?, error = NULL WHERE id = ?").run(nowIso(), task.id);
-    logEvent(db, 'success', `@${task.instagram_username} отправлено`, task.id);
+    db.prepare("UPDATE messages SET status = 'success', sent_at = ?, error = NULL WHERE id = ? AND instagram_profile_id = ?").run(nowIso(), task.id, instagramProfileId);
+    logEvent(db, instagramProfileId, 'success', `@${task.instagram_username} отправлено`, task.id);
   } catch (error) {
-    db.prepare("UPDATE messages SET status = 'failed', error = ? WHERE id = ?").run(error.message, task.id);
-    logEvent(db, 'error', `@${task.instagram_username} ошибка: ${error.message}`, task.id);
+    db.prepare("UPDATE messages SET status = 'failed', error = ? WHERE id = ? AND instagram_profile_id = ?").run(error.message, task.id, instagramProfileId);
+    logEvent(db, instagramProfileId, 'error', `@${task.instagram_username} ошибка: ${error.message}`, task.id);
   }
 }
 

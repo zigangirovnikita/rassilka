@@ -103,3 +103,174 @@
   color: #176b4c;
   font-weight: 800;
 }
+
+.api-settings {
+  display: grid;
+  gap: 16px;
+}
+
+.api-section {
+  border: 1px solid #e4e9df;
+  border-radius: 8px;
+  padding: 14px;
+  background: #fbfcfa;
+}
+
+.api-section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.api-section-head strong,
+.api-section-head span {
+  display: block;
+}
+
+.api-section-head span {
+  margin-top: 4px;
+  color: #667062;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.settings-flow {
+  margin: 12px 0 0;
+  padding-left: 20px;
+  color: #465146;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.probe-form {
+  display: grid;
+  gap: 12px;
+}
+
+.probe-safety {
+  border: 1px solid #cce9d8;
+  border-radius: 8px;
+  padding: 12px;
+  background: #f4fbf7;
+  color: #176b4c;
+}
+
+.probe-safety strong,
+.probe-safety span {
+  display: block;
+}
+
+.probe-safety span {
+  margin-top: 4px;
+  color: #465146;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.probe-runs {
+  display: grid;
+  gap: 12px;
+}
+
+.probe-run {
+  border: 1px solid #e4e9df;
+  border-radius: 8px;
+  padding: 14px;
+  background: #fbfcfa;
+}
+
+.probe-run.failed {
+  border-color: #f2d5cb;
+  background: #fff8f5;
+}
+
+.probe-run-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.probe-run-head strong,
+.probe-run-head span {
+  display: block;
+}
+
+.probe-run-head span {
+  margin-top: 4px;
+  color: #667062;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.probe-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.probe-info {
+  border: 1px solid #edf1ea;
+  border-radius: 7px;
+  padding: 10px;
+  background: #fff;
+}
+
+.probe-info span,
+.probe-info strong {
+  display: block;
+}
+
+.probe-info span {
+  color: #667062;
+  font-size: 12px;
+}
+
+.probe-info strong {
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+
+.probe-block {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+  color: #465146;
+}
+
+.probe-block p {
+  white-space: pre-wrap;
+  line-height: 1.45;
+}
+
+.probe-block a {
+  color: #176b4c;
+  overflow-wrap: anywhere;
+}
+
+.probe-block pre {
+  max-height: 260px;
+  overflow: auto;
+  border-radius: 7px;
+  padding: 10px;
+  background: #17201a;
+  color: #f4fbf7;
+  white-space: pre-wrap;
+}
+
+.error-text {
+  color: #a1331f;
+}
+
+@media (max-width: 900px) {
+  .probe-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .probe-run-head {
+    display: grid;
+  }
+}

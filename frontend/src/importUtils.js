@@ -86,6 +86,63 @@ export async function parseFileRows(file) {
   return parseCsvText(new TextDecoder().decode(buffer));
 }
 
+const USERNAME_HEADERS = new Set([
+  'username', 'instagram_username', 'instagram', 'nick', 'nickname', 'ник', 'логин', 'аккаунт', 'профиль'
+]);
+
+export async function parseUsernameFile(file) {
+  const lowerName = String(file?.name || '').toLowerCase();
+  const buffer = await file.arrayBuffer();
+  let rows;
+  if (lowerName.endsWith('.xlsx') || lowerName.endsWith('.xls')) {
+    const XLSX = await import('xlsx');
+    const workbook = XLSX.read(buffer, { type: 'array' });
+    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+    rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+  } else {
+    rows = new TextDecoder().decode(buffer)
+      .split(/\r?\n/)
+      .map(line => line.includes(';') ? line.split(';') : parseCsvLine(line));
+  }
+  return normalizeUsernameRows(rows || []);
+}
+
+export function parseUsernameText(text) {
+  const rows = String(text || '')
+    .split(/\r?\n|[;,]+/)
+    .map(value => [value]);
+  return normalizeUsernameRows(rows);
+}
+
+function normalizeUsernameRows(rows) {
+  const nonEmptyRows = rows.filter(row => Array.isArray(row) && row.some(cell => String(cell || '').trim()));
+  const firstRow = nonEmptyRows[0] || [];
+  const headerIndex = firstRow.findIndex(cell => USERNAME_HEADERS.has(String(cell || '').trim().toLowerCase()));
+  const hasHeader = headerIndex >= 0;
+  const usernameIndex = hasHeader ? headerIndex : 0;
+  const sourceRows = hasHeader ? nonEmptyRows.slice(1) : nonEmptyRows;
+  const usernames = [];
+  const seen = new Set();
+  let invalidCount = 0;
+  let duplicateCount = 0;
+
+  for (const row of sourceRows) {
+    const username = cleanUsername(row[usernameIndex]);
+    if (!/^[a-zA-Z0-9._]{1,30}$/.test(username)) {
+      invalidCount += 1;
+      continue;
+    }
+    const key = username.toLowerCase();
+    if (seen.has(key)) {
+      duplicateCount += 1;
+      continue;
+    }
+    seen.add(key);
+    usernames.push(username);
+  }
+  return { usernames, invalidCount, duplicateCount };
+}
+
 export function normalizeObjectRow(row) {
   const normalized = Object.fromEntries(Object.entries(row).map(([key, value]) => [String(key).trim().toLowerCase(), value]));
   const username = cleanUsername(normalized.username || normalized.instagram_username || normalized.nick || normalized.nickname || normalized['ник']);

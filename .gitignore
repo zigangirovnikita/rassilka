@@ -1,8 +1,11 @@
 node_modules/
 .pnpm-store/
 dist/
+.env
+*.env
 storage/*.sqlite
 storage/*.sqlite-*
+storage/*.env
 profiles/
 src-tauri/target/
 .DS_Store

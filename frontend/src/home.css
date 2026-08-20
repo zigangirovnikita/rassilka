@@ -1,0 +1,37 @@
+.home-mailings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.home-mailing-card {
+  min-width: 0;
+  border: 1px solid #d8dfd1;
+  border-radius: 8px;
+  padding: 16px;
+  background: #fff;
+}
+
+.home-mailing-card h2 {
+  margin-bottom: 12px;
+}
+
+.home-mailing-grid {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 8px 12px;
+  align-items: center;
+}
+
+.home-mailing-grid span {
+  color: #667062;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.home-mailing-grid strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

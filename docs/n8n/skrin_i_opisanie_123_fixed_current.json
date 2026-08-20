@@ -1,0 +1,266 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "skrin_i_opisanie_123",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -496,
+        -16
+      ],
+      "id": "35dada46-896e-489b-a897-6980f67e500d",
+      "name": "Webhook",
+      "webhookId": "80764ac3-9464-46b6-a663-7d4799827bc9"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1040,
+        -16
+      ],
+      "id": "e045fc88-acd5-4f77-ac22-77510eb7ca33",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "operation": "toBinary",
+        "sourceProperty": "screenshot.data",
+        "options": {
+          "fileName": "={{ $json.screenFileName }}",
+          "mimeType": "image/jpeg"
+        }
+      },
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        -96,
+        -16
+      ],
+      "id": "1aa8915f-2b86-44af-ac01-be65a16f128a",
+      "name": "Достаем скрин"
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "={{ $json.screenFilePath }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        112,
+        -16
+      ],
+      "id": "2166f952-2cd7-4960-93a9-a43da477b602",
+      "name": "Записываем скрин на сервер"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.polza.ai/api/v1/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ ({\n  model: \"google/gemini-3.1-flash-lite-preview\",\n  messages: [\n    {\n      role: \"user\",\n      content: [\n        {\n          type: \"text\",\n          text: \"Проанализируй только скриншот Instagram-профиля для безопасной подготовки первого сообщения. Кратко опиши на русском, что действительно видно на изображении. Не придумывай отсутствующие факты.\"\n        },\n        {\n          type: \"image_url\",\n          image_url: { url: $(\"Подготовка данных\").item.json.screenUrl }\n        }\n      ]\n    }\n  ],\n  temperature: 0.2\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        320,
+        -16
+      ],
+      "id": "52482cd5-276a-4a80-a09c-c2f9ded1d6f8",
+      "name": "Смотрим скрин",
+      "credentials": {
+        "openRouterApi": {
+          "id": "QvMhroZMAVdpvxds",
+          "name": "OpenRouter account"
+        },
+        "httpHeaderAuth": {
+          "id": "WLG5wOE8FYIZTqcH",
+          "name": "Опенроутер для гугл видео"
+        },
+        "openAiApi": {
+          "id": "p35KLT9krKvtNFde",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ [\n  \"ТВОЯ ЗАДАЧА: адаптировать исходное первое сообщение под конкретного человека.\",\n  \"\",\n  \"ИСХОДНОЕ СООБЩЕНИЕ, КОТОРОЕ НУЖНО АДАПТИРОВАТЬ:\",\n  $(\"Подготовка данных\").item.json.first_message_text || $(\"Webhook\").item.json.body.first_message_text || \"\",\n  \"\",\n  \"ДАННЫЕ ИЗ БАЗЫ APIFY:\",\n  JSON.stringify($(\"Подготовка данных\").item.json.commenter || {}, null, 2),\n  \"\",\n  \"ЧТО ВИДНО НА СКРИНШОТЕ:\",\n  $(\"Смотрим скрин\").item.json.choices?.[0]?.message?.content || $(\"Смотрим скрин\").item.json.choices?.[0]?.text || \"\",\n  \"\",\n  \"Сохрани смысл исходного сообщения. Используй только переданные данные базы и то, что действительно видно на скриншоте. Если данных мало — аккуратно улучши исходный текст. Верни только итоговый текст сообщения.\"\n].join(\"\\n\") }}",
+        "options": {
+          "systemMessage": "Ты адаптируешь первое сообщение для Instagram Direct.\n\nЖесткие правила:\n1. Верни только готовый текст сообщения. Без JSON, markdown, кавычек, заголовков и пояснений.\n2. Не отправляй сообщение и не пиши инструкций по отправке.\n3. Не придумывай новый оффер. Сохрани смысл исходного сообщения.\n4. Используй данные человека только для легкой персонализации, если это звучит естественно.\n5. Не используй technical id: workspace_id, instagram_profile_id, mailing_id, recipient_id, base_id, parse_run_id, request_id.\n6. Не добавляй ссылки, домены, телефоны, email, @упоминания сторонних аккаунтов и призывы перейти куда-либо.\n7. Не делай текст длиннее 500 символов.\n8. Если профиль недоступен или данных мало, все равно верни аккуратную безопасную адаптацию исходного сообщения.\n9. Пиши по-русски, спокойно, без давления, без спамных формулировок.\n10. Не используй фразы вроде \"я увидел на скриншоте\"."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        528,
+        -16
+      ],
+      "id": "a6717205-cfb6-493e-b3e5-50f6df8535de",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "deepseek/deepseek-v4-flash-0731",
+          "mode": "list",
+          "cachedResultName": "deepseek/deepseek-v4-flash-0731"
+        },
+        "responsesApiEnabled": false,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        496,
+        160
+      ],
+      "id": "494af462-b9ab-4a62-a228-16b1f05f210f",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "p35KLT9krKvtNFde",
+          "name": "Польза АИ"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $json.body || $json;\nconst screenshot = input.screenshot || {};\nconst meta = input.meta || {};\nconst commenter = input.commenter || {};\nconst username = String(commenter.username || \"unknown\").replace(/^@/, \"\").replace(/[^a-zA-Z0-9._-]/g, \"_\").slice(0, 60) || \"unknown\";\nconst bytes = Number(screenshot.bytes || 0);\nif (!screenshot.data) {\n  throw new Error(\"Не пришел screenshot.data в base64\");\n}\nconst fileName = `${username}_${bytes || Date.now()}_${Date.now()}.jpg`;\nconst screenUrl = `https://n8n.marketologii.ru/probe-screens/${fileName}`;\nreturn [{ json: {\n  event: input.event || \"mailing.message.prepare\",\n  workspace_id: meta.workspace_id || input.workspace_id || \"\",\n  instagram_profile_id: meta.instagram_profile_id || input.instagram_profile_id || \"\",\n  mailing_id: input.mailing_id || \"\",\n  recipient_id: input.recipient_id || \"\",\n  base_id: input.base_id || \"\",\n  first_message_template_id: input.first_message_template_id || \"\",\n  first_message_text: input.first_message_text || \"\",\n  uniqueness: input.uniqueness || \"partial\",\n  commenter,\n  screenshot,\n  screenFileName: fileName,\n  screenFilePath: `/home/node/.n8n-files/probe-screens/${fileName}`,\n  screenUrl,\n  receivedAt: new Date().toISOString()\n}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -304,
+        -16
+      ],
+      "id": "4b9161e3-2af8-4896-8183-5ee2ea40a643",
+      "name": "Подготовка данных"
+    },
+    {
+      "parameters": {
+        "jsCode": "const prepared = $('Подготовка данных').item.json;\nconst webhookBody = $('Webhook').item.json.body || {};\nconst agent = $json;\nconst rawText = String(agent.output || agent.text || agent.response || agent.result || '').trim();\nconst messageText = rawText\n  .replace(/^```[a-z]*\\n?/i, '')\n  .replace(/```$/i, '')\n  .trim();\nconst hasLink = /(^|[\\s([{<])((https?:\\/\\/|www\\.)\\S+|([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,}(?::\\d{2,5})?(?:[\\/?#]\\S*)?)/i.test(messageText);\nconst tooLong = messageText.length > 500;\nconst ok = Boolean(messageText) && !hasLink && !tooLong;\nconst visionText = $('Смотрим скрин').item.json.choices?.[0]?.message?.content\n  || $('Смотрим скрин').item.json.choices?.[0]?.text\n  || '';\nreturn [{\n  json: {\n    ok,\n    message_text: ok ? messageText : '',\n    reason: ok ? '' : (hasLink ? 'AI вернул сообщение со ссылкой' : tooLong ? 'AI вернул слишком длинное сообщение' : 'AI не вернул текст сообщения'),\n    screen_summary: String(visionText || '').trim(),\n    meta: {\n      event: prepared.event || webhookBody.event || '',\n      workspace_id: prepared.workspace_id || webhookBody.workspace_id || webhookBody.meta?.workspace_id || '',\n      instagram_profile_id: prepared.instagram_profile_id || webhookBody.instagram_profile_id || webhookBody.meta?.instagram_profile_id || '',\n      mailing_id: prepared.mailing_id || webhookBody.mailing_id || '',\n      recipient_id: prepared.recipient_id || webhookBody.recipient_id || '',\n      base_id: prepared.base_id || webhookBody.base_id || '',\n      first_message_template_id: prepared.first_message_template_id || webhookBody.first_message_template_id || '',\n      screenshot_url: prepared.screenUrl || '',\n      screenshot_bytes: Number(prepared.screenshot?.bytes || webhookBody.screenshot?.bytes || 0),\n      dry_run_safe: true,\n      generated_at: new Date().toISOString()\n    }\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        832,
+        -16
+      ],
+      "id": "7f66e056-7eca-4586-b10c-cc67d80c3d7e",
+      "name": "Формируем ответ приложению"
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Подготовка данных",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Достаем скрин": {
+      "main": [
+        [
+          {
+            "node": "Записываем скрин на сервер",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Записываем скрин на сервер": {
+      "main": [
+        [
+          {
+            "node": "Смотрим скрин",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Смотрим скрин": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Формируем ответ приложению",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Подготовка данных": {
+      "main": [
+        [
+          {
+            "node": "Достаем скрин",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Формируем ответ приложению": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "c1265940b6585bf7ed52c774bf4cd560948ae46e96c212ab35740727aa1d84bf"
+  }
+}
